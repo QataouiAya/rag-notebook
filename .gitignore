@@ -4,3 +4,5 @@ __pycache__/
 *.db
 storage/
 qdrant_data/
+node_modules/
+.next/

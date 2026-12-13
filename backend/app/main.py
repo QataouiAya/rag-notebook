@@ -1,4 +1,5 @@
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import delete, select
@@ -12,6 +13,8 @@ from .models import Document, Message, Notebook, User
 
 Base.metadata.create_all(engine)
 app = FastAPI(title="RAG & GraphRAG")
+app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"],
+                   allow_methods=["*"], allow_headers=["Authorization", "Content-Type"])
 app.include_router(documents_router)
 app.include_router(chat_router)
 
