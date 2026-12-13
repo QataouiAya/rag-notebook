@@ -8,11 +8,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import llm, vectors
+from . import llm
 from .auth import current_user
 from .db import get_db
 from .documents import owned
-from .models import Chunk, Document, Message, User
+from .models import Message, User
+from .retrieval import retrieve
 
 router = APIRouter(prefix="/api")
 TOP_K = 4
@@ -29,17 +30,6 @@ Règles :
 
 class Question(BaseModel):
     question: str = Field(min_length=2, max_length=1000)
-
-
-def retrieve(notebook_id: int, question: str, db: Session) -> list[dict]:
-    sources = []
-    for chunk_id, score in vectors.search(notebook_id, question, TOP_K):
-        chunk = db.get(Chunk, chunk_id)
-        d = db.get(Document, chunk.document_id) if chunk else None
-        if d and d.notebook_id == notebook_id:
-            sources.append({"n": len(sources) + 1, "filename": d.filename, "page": chunk.page,
-                            "chunk_id": chunk.id, "score": round(score, 3), "text": chunk.text})
-    return sources
 
 
 def check_citations(answer: str, sources: list[dict]) -> str:
@@ -63,7 +53,7 @@ def check_citations(answer: str, sources: list[dict]) -> str:
 def chat(notebook_id: int, data: Question, user: User = Depends(current_user), db: Session = Depends(get_db)):
     owned(notebook_id, user, db)
     try:
-        sources = retrieve(notebook_id, data.question, db)
+        sources = retrieve(notebook_id, data.question, db, TOP_K)
         db.commit()  # libere la base pendant la generation
         if sources:
             context = "\n\n".join(f"[{s['n']}] ({s['filename']}, page {s['page'] or '-'})\n{s['text']}"

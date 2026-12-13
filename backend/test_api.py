@@ -101,3 +101,20 @@ def test_chat_avec_citations():
     assert len(client.get(f"/api/notebooks/{nid}/messages", headers=a).json()) == 4
     assert client.post(url, json={"question": "Qui ?"}, headers=b).status_code == 404
     assert client.delete(f"/api/notebooks/{nid}", headers=a).status_code == 204
+
+
+def test_entetes_hybride_et_hors_sujet():
+    from app.processing import strip_repeated
+    from app.retrieval import bm25, rrf
+    mots = ["alpha", "beta", "gamma", "delta"]
+    pages = [f"Fiches de revision Page {i}\n{m}\nsuite {m}\nfin {m}" for i, m in enumerate(mots, 1)]
+    propres = strip_repeated(pages)
+    assert all("Fiches" not in p for p in propres) and "alpha" in propres[0]
+    assert bm25("réseau logging", {1: "le reseau FT Logging", 2: "le stockage partage"}) == [1]
+    assert rrf([1, 2, 3], [3, 1])[0] == 1
+
+    h = auth("k@exemple.com")
+    nid = client.post("/api/notebooks", json={"title": "Seuil"}, headers=h).json()["id"]
+    client.post(f"/api/notebooks/{nid}/documents", files={"file": ("a.txt", b"la VM secondaire prend le relais")}, headers=h)
+    r = client.post(f"/api/notebooks/{nid}/chat", json={"question": "capitale Japon Tokyo"}, headers=h).json()
+    assert r["sources"] == [] and "ne trouve pas" in r["answer"]

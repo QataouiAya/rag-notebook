@@ -1,6 +1,7 @@
 """Extraction du texte et decoupage en chunks."""
 import logging
 import re
+from collections import Counter
 from pathlib import Path
 
 from docx import Document as Docx
@@ -24,7 +25,8 @@ def extract(path: Path) -> list[tuple[int | None, str]]:
     """Retourne des couples (page, texte). Seuls les PDF ont des pages."""
     ext = path.suffix.lower()
     if ext == ".pdf":
-        return [(i, page.extract_text() or "") for i, page in enumerate(PdfReader(path).pages, 1)]
+        pages = [page.extract_text() or "" for page in PdfReader(path).pages]
+        return list(enumerate(strip_repeated(pages), 1))
     if ext == ".docx":
         doc = Docx(path)
         parts = [p.text for p in doc.paragraphs]
@@ -32,6 +34,16 @@ def extract(path: Path) -> list[tuple[int | None, str]]:
             parts += [" | ".join(c.text for c in row.cells) for row in table.rows]
         return [(None, "\n".join(parts))]
     return [(None, path.read_text(encoding="utf-8-sig"))]
+
+
+def strip_repeated(pages: list[str]) -> list[str]:
+    """Retire les en-tetes et pieds de page repetes (les numeros sont ignores)."""
+    lines = [[x for x in p.splitlines() if x.strip()] for p in pages]
+    key = lambda x: re.sub(r"\d+", "#", " ".join(x.split()))
+    seen = Counter(k for ls in lines for k in {key(x) for x in ls[:2] + ls[-2:]})
+    limit = max(3, len(pages) // 2 + 1)
+    return ["\n".join(x for i, x in enumerate(ls)
+                      if not ((i < 2 or i >= len(ls) - 2) and seen[key(x)] >= limit)) for ls in lines]
 
 
 def split(text: str) -> list[str]:
