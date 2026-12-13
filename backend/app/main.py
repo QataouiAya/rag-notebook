@@ -1,17 +1,19 @@
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from .db import Base, engine, get_db
 from .auth import current_user, hasher, make_token, verify
+from .chat import router as chat_router
 from .documents import owned, remove, router as documents_router
-from .models import Document, Notebook, User
+from .models import Document, Message, Notebook, User
 
 Base.metadata.create_all(engine)
 app = FastAPI(title="RAG & GraphRAG")
 app.include_router(documents_router)
+app.include_router(chat_router)
 
 
 class Register(BaseModel):
@@ -73,6 +75,7 @@ def delete_notebook(notebook_id: int, user: User = Depends(current_user), db: Se
     n = owned(notebook_id, user, db)
     for d in db.scalars(select(Document).where(Document.notebook_id == n.id)):
         remove(d, user.id, db)
+    db.execute(delete(Message).where(Message.notebook_id == n.id))
     db.flush()
     db.delete(n)
     db.commit()

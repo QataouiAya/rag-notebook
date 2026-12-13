@@ -8,7 +8,7 @@ if os.path.exists("test.db"):
 os.environ["QDRANT_PATH"] = ":memory:"
 
 from fastapi.testclient import TestClient
-from app import vectors
+from app import llm, vectors
 from app.main import app
 
 
@@ -24,6 +24,7 @@ def faux_embed(texts):
 
 
 vectors.embed = faux_embed
+llm.generate = lambda system, prompt: "La VM secondaire prend le relais [1] [9]."
 
 client = TestClient(app)
 
@@ -85,3 +86,18 @@ def test_recherche_semantique():
     client.delete(f"/api/documents/{docs[1]}", headers=a)
     r = client.post(url, json={"query": "machine virtuelle"}, headers=a).json()
     assert [x["filename"] for x in r] == ["chat.txt"]
+
+
+def test_chat_avec_citations():
+    a, b = auth("i@exemple.com"), auth("j@exemple.com")
+    nid = client.post("/api/notebooks", json={"title": "Chat"}, headers=a).json()["id"]
+    url = f"/api/notebooks/{nid}/chat"
+    vide = client.post(url, json={"question": "Bonjour ?"}, headers=a).json()
+    assert vide["sources"] == [] and "ne trouve pas" in vide["answer"]
+    client.post(f"/api/notebooks/{nid}/documents", files={"file": ("ft.txt", b"la VM secondaire prend le relais")}, headers=a)
+    r = client.post(url, json={"question": "Qui prend le relais ?"}, headers=a).json()
+    assert "[1]" in r["answer"] and "[9]" not in r["answer"]
+    assert r["sources"][0]["cited"] and r["sources"][0]["filename"] == "ft.txt"
+    assert len(client.get(f"/api/notebooks/{nid}/messages", headers=a).json()) == 4
+    assert client.post(url, json={"question": "Qui ?"}, headers=b).status_code == 404
+    assert client.delete(f"/api/notebooks/{nid}", headers=a).status_code == 204
