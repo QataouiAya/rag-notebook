@@ -5,8 +5,25 @@ os.environ["SECRET_KEY"] = "cle-de-test-uniquement-32-caracteres-minimum"
 if os.path.exists("test.db"):
     os.remove("test.db")
 
+os.environ["QDRANT_PATH"] = ":memory:"
+
 from fastapi.testclient import TestClient
+from app import vectors
 from app.main import app
+
+
+def faux_embed(texts):
+    """Remplace Ollama pendant les tests : un vecteur par sac de mots."""
+    out = []
+    for t in texts:
+        v = [0.001] * 1024
+        for mot in t.lower().split():
+            v[sum(map(ord, mot)) % 1024] += 1
+        out.append(v)
+    return out
+
+
+vectors.embed = faux_embed
 
 client = TestClient(app)
 
@@ -42,3 +59,29 @@ def test_upload_et_isolation():
     assert client.get(f"/api/documents/{doc}/status", headers=b).status_code == 404
     assert client.delete(f"/api/notebooks/{nid}", headers=a).status_code == 204
     assert client.get(f"/api/documents/{doc}/status", headers=a).status_code == 404
+
+
+def test_extraction_et_chunks():
+    a, b = auth("e@exemple.com"), auth("f@exemple.com")
+    nid = client.post("/api/notebooks", json={"title": "Chunks"}, headers=a).json()["id"]
+    texte = ("La tolérance aux pannes protège une machine virtuelle. " * 80).encode()
+    doc = client.post(f"/api/notebooks/{nid}/documents", files={"file": ("ft.txt", texte)}, headers=a).json()["id"]
+    assert client.get(f"/api/documents/{doc}/status", headers=a).json()["status"] == "pret"
+    chunks = client.get(f"/api/documents/{doc}/chunks", headers=a).json()
+    assert len(chunks) > 1 and all(len(c["text"]) <= 1000 for c in chunks)
+    assert client.get(f"/api/documents/{doc}/chunks", headers=b).status_code == 404
+    assert client.delete(f"/api/documents/{doc}", headers=a).status_code == 204
+
+
+def test_recherche_semantique():
+    a, b = auth("g@exemple.com"), auth("h@exemple.com")
+    nid = client.post("/api/notebooks", json={"title": "Recherche"}, headers=a).json()["id"]
+    docs = [client.post(f"/api/notebooks/{nid}/documents", files={"file": (n, t)}, headers=a).json()["id"]
+            for n, t in [("chat.txt", b"le chat dort sur le canape"), ("vm.txt", b"la machine virtuelle redemarre")]]
+    url = f"/api/notebooks/{nid}/search"
+    r = client.post(url, json={"query": "machine virtuelle"}, headers=a).json()
+    assert r[0]["filename"] == "vm.txt"
+    assert client.post(url, json={"query": "machine"}, headers=b).status_code == 404
+    client.delete(f"/api/documents/{docs[1]}", headers=a)
+    r = client.post(url, json={"query": "machine virtuelle"}, headers=a).json()
+    assert [x["filename"] for x in r] == ["chat.txt"]
