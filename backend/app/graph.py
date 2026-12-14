@@ -124,3 +124,25 @@ def notebook_graph(notebook_id: int) -> dict:
                    RETURN a.key AS source, b.key AS target, r.type AS type, r.chunk_id AS chunk_id LIMIT 600""",
                 nb=notebook_id)
     return {"nodes": nodes, "edges": edges}
+
+
+def search(notebook_id: int, question: str) -> tuple[list[int], dict[int, list[str]]]:
+    """Chunks lies aux entites citees dans la question, et leurs relations."""
+    q = f" {norm(question)} "
+    rows = run("""MATCH (c:Chunk)-[:MENTIONS]->(e:Entity {notebook_id: $nb})
+                  RETURN e.key AS key, collect(c.id) AS chunks""", nb=notebook_id)
+    matched = {r["key"]: r["chunks"] for r in rows if f" {r['key']} " in q}
+    if not matched:
+        return [], {}
+    scores: dict[int, float] = {}
+    for chunks in matched.values():
+        for c in chunks:
+            scores[c] = scores.get(c, 0) + 1 / len(chunks)  # une entite rare pese davantage
+    facts: dict[int, list[str]] = {}
+    for r in run("""MATCH (a:Entity {notebook_id: $nb})-[r:RELATED]->(b:Entity)
+                    WHERE a.key IN $keys OR b.key IN $keys
+                    RETURN a.name AS a, r.type AS t, b.name AS b, r.chunk_id AS c""",
+                 nb=notebook_id, keys=list(matched)):
+        facts.setdefault(r["c"], []).append(f"{r['a']} → {r['t']} → {r['b']}")
+        scores[r["c"]] = scores.get(r["c"], 0) + 0.2
+    return sorted(scores, key=scores.get, reverse=True)[:20], facts

@@ -30,6 +30,7 @@ Règles :
 
 class Question(BaseModel):
     question: str = Field(min_length=2, max_length=1000)
+    use_graph: bool = True
 
 
 def check_citations(answer: str, sources: list[dict]) -> str:
@@ -53,10 +54,11 @@ def check_citations(answer: str, sources: list[dict]) -> str:
 def chat(notebook_id: int, data: Question, user: User = Depends(current_user), db: Session = Depends(get_db)):
     owned(notebook_id, user, db)
     try:
-        sources = retrieve(notebook_id, data.question, db, TOP_K)
+        sources = retrieve(notebook_id, data.question, db, TOP_K, data.use_graph)
         db.commit()  # libere la base pendant la generation
         if sources:
             context = "\n\n".join(f"[{s['n']}] ({s['filename']}, page {s['page'] or '-'})\n{s['text']}"
+                                  + ("\nRelations (indices, à vérifier dans le texte) : " + " ; ".join(s["facts"]) if s["facts"] else "")
                                   for s in sources)
             answer = llm.generate(SYSTEM, f"Extraits :\n{context}\n\nQuestion : {data.question}")
         else:

@@ -131,3 +131,20 @@ def test_validation_du_graphe():
     assert [e["name"] for e in entities] == ["vSphere FT", "VM secondaire"]
     assert entities[1]["type"] == "Concept" and len(relations) == 1
     assert parse("pas du json", "x") == ([], [])
+
+
+def test_chat_avec_graphe(monkeypatch):
+    from app import graph
+    h = auth("l@exemple.com")
+    nid = client.post("/api/notebooks", json={"title": "G"}, headers=h).json()["id"]
+    doc = client.post(f"/api/notebooks/{nid}/documents", files={"file": ("a.txt", b"la VM secondaire prend le relais")}, headers=h).json()["id"]
+    chunk = client.get(f"/api/documents/{doc}/chunks", headers=h).json()[0]["id"]
+    assert client.get(f"/api/chunks/{chunk}", headers=h).status_code == 200
+    assert client.get(f"/api/chunks/{chunk}", headers=auth("m@exemple.com")).status_code == 404
+    monkeypatch.setattr(graph, "enabled", lambda: True)
+    monkeypatch.setattr(graph, "search", lambda nb, q: ([chunk], {chunk: ["VM → prend → relais"]}))
+    url = f"/api/notebooks/{nid}/chat"
+    r = client.post(url, json={"question": "Qui prend le relais ?"}, headers=h).json()
+    assert r["sources"][0]["facts"] == ["VM → prend → relais"]
+    r = client.post(url, json={"question": "Qui prend le relais ?", "use_graph": False}, headers=h).json()
+    assert r["sources"][0]["facts"] == []

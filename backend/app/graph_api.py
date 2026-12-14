@@ -68,3 +68,12 @@ def show(notebook_id: int, user: User = Depends(current_user), db: Session = Dep
         return graph.notebook_graph(notebook_id)
     except Exception:
         raise HTTPException(503, "Neo4j indisponible : démarrez l'instance rag-graph")
+
+
+@router.get("/chunks/{chunk_id}")
+def chunk(chunk_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    c = db.get(Chunk, chunk_id)
+    if not c:
+        raise HTTPException(404, "Passage introuvable")
+    d = owned_document(c.document_id, user, db)
+    return {"filename": d.filename, "page": c.page, "text": c.text}

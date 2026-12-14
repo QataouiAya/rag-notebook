@@ -30,3 +30,10 @@ li.active { background: var(--sheet); font-weight: 600; }
 .empty { color: var(--muted); }
 blockquote { margin: 0; white-space: pre-wrap; background: linear-gradient(var(--mark), var(--mark)) left / 4px 100% no-repeat; padding-left: 14px; font-size: 14px; }
 @media (max-width: 850px) { .desk { display: block; height: auto; } .chat { min-height: 70vh; } }
+.tabs { display: flex; gap: 8px; padding-top: 12px; }
+.tabs button { background: var(--paper); color: var(--ink); }
+.tabs button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.chat input[type="checkbox"] { width: auto; }
+.graph { flex: 1; overflow: auto; min-height: 0; }
+.graph svg { width: 100%; height: auto; }
+.graph g { cursor: pointer; }

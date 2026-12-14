@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
+import GraphView from "./GraphView";
 
 export default function Home() {
   const [ready, setReady] = useState(false);
@@ -47,6 +48,8 @@ function Workspace() {
   const [messages, setMessages] = useState([]);
   const [pending, setPending] = useState({});
   const [source, setSource] = useState(null);
+  const [tab, setTab] = useState("chat");
+  const [useGraph, setUseGraph] = useState(true);
   const [error, setError] = useState("");
 
   const run = useCallback(async (task) => {
@@ -99,7 +102,7 @@ function Workspace() {
     form.reset();
     setPending((p) => ({ ...p, [id]: text }));
     await run(async () => {
-      await api(`/notebooks/${id}/chat`, { method: "POST", body: { question: text } });
+      await api(`/notebooks/${id}/chat`, { method: "POST", body: { question: text, use_graph: useGraph } });
       const m = await api(`/notebooks/${id}/messages`);
       setCurrent((c) => { if (c === id) setMessages(m); return c; });
     });
@@ -150,6 +153,11 @@ function Workspace() {
       </aside>
 
       <section className="chat">
+        <nav className="tabs">
+          <button aria-pressed={tab === "chat"} onClick={() => setTab("chat")}>Chat</button>
+          <button aria-pressed={tab === "graph"} onClick={() => setTab("graph")}>Graphe</button>
+        </nav>
+        {tab === "graph" && current ? <GraphView key={current} notebookId={current} onSource={setSource} /> : (<>
         <div className="thread" aria-live="polite">
           {!current && <p className="empty">Créez un notebook pour commencer.</p>}
           {current && !messages.length && !question && <p className="empty">Ajoutez un document, puis posez votre question.</p>}
@@ -160,12 +168,14 @@ function Workspace() {
             <p className="empty">Recherche et rédaction en cours. Cela peut prendre 1 à 2 minutes.</p></>)}
         </div>
         {error && <p className="error">{error}</p>}
-        {current && (
+        {current && (<>
+          <label className="small"><input type="checkbox" checked={useGraph} onChange={(e) => setUseGraph(e.target.checked)} /> Utiliser le graphe de connaissances</label>
           <form className="row" onSubmit={ask}>
             <input name="question" placeholder="Votre question" dir="auto" autoComplete="off" />
             <button disabled={!!question}>Envoyer</button>
           </form>
-        )}
+        </>)}
+        </>)}
       </section>
 
       <aside className="margin">
@@ -173,6 +183,7 @@ function Workspace() {
         {source ? (<>
           <p><strong dir="auto">{source.filename}</strong>{source.page ? `, page ${source.page}` : ""}</p>
           <blockquote dir="auto">{source.text}</blockquote>
+          {source.facts?.length > 0 && (<><h2>Relations du graphe</h2><ul>{source.facts.map((f, i) => <li key={i} dir="auto">{f}</li>)}</ul></>)}
         </>) : <p className="empty">Cliquez sur un numéro dans une réponse pour lire le passage cité.</p>}
       </aside>
     </main>

@@ -1,4 +1,5 @@
 """Recherche hybride : vecteurs (dense) + mots-cles BM25, fusion RRF."""
+import logging
 import math
 import os
 import re
@@ -8,7 +9,7 @@ from collections import Counter
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import vectors
+from . import graph, vectors
 from .models import Chunk, Document
 
 MODE = os.getenv("RETRIEVAL", "hybrid")  # "dense" ou "hybrid", pour comparer
@@ -50,7 +51,7 @@ def rrf(*rankings: list[int], k: int = 60) -> list[int]:
     return [i for i, _ in fused.most_common()]
 
 
-def retrieve(notebook_id: int, question: str, db: Session, top_k: int) -> list[dict]:
+def retrieve(notebook_id: int, question: str, db: Session, top_k: int, use_graph: bool = True) -> list[dict]:
     dense = vectors.search(notebook_id, question, 20)
     if not dense or dense[0][1] < MIN_SCORE:
         return []
@@ -59,6 +60,14 @@ def retrieve(notebook_id: int, question: str, db: Session, top_k: int) -> list[d
         rows = db.execute(select(Chunk.id, Chunk.text).join(Document, Chunk.document_id == Document.id)
                           .where(Document.notebook_id == notebook_id)).all()
         ids = rrf(ids, bm25(question, dict(rows)))
+    facts = {}
+    if use_graph and graph.enabled():
+        try:
+            graph_ids, facts = graph.search(notebook_id, question)
+            if graph_ids:
+                ids = rrf(ids, graph_ids)
+        except Exception:
+            logging.warning("Neo4j indisponible : recherche sans le graphe")
     scores = dict(dense)
     sources = []
     for chunk_id in ids:
@@ -67,7 +76,8 @@ def retrieve(notebook_id: int, question: str, db: Session, top_k: int) -> list[d
         if d and d.notebook_id == notebook_id:
             score = scores.get(chunk_id)
             sources.append({"n": len(sources) + 1, "filename": d.filename, "page": chunk.page, "chunk_id": chunk.id,
-                            "score": None if score is None else round(score, 3), "text": chunk.text})
+                            "score": None if score is None else round(score, 3), "text": chunk.text,
+                            "facts": facts.get(chunk_id, [])[:4]})
         if len(sources) == top_k:
             break
     return sources
