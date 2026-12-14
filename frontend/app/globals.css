@@ -37,3 +37,10 @@ blockquote { margin: 0; white-space: pre-wrap; background: linear-gradient(var(-
 .graph { flex: 1; overflow: auto; min-height: 0; }
 .graph svg { width: 100%; height: auto; }
 .graph g { cursor: pointer; }
+.studio { flex: 1; overflow: auto; min-height: 0; padding-top: 8px; }
+.studio[hidden] { display: none; }
+.summary { white-space: pre-wrap; }
+select { font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 4px; }
+fieldset { border: 1px solid var(--line); border-radius: 4px; margin: 0 0 14px; display: grid; gap: 6px; }
+.studio label.good { color: #176b3a; font-weight: 600; }
+.studio label.bad { color: #a32020; }

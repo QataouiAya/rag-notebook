@@ -10,6 +10,7 @@ from .auth import current_user, hasher, make_token, verify
 from .chat import router as chat_router
 from .documents import owned, remove, router as documents_router
 from .graph_api import router as graph_router
+from .studio import router as studio_router
 from .models import Document, Message, Notebook, User
 
 Base.metadata.create_all(engine)
@@ -19,6 +20,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"],
 app.include_router(documents_router)
 app.include_router(chat_router)
 app.include_router(graph_router)
+app.include_router(studio_router)
 
 
 class Register(BaseModel):

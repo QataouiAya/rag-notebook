@@ -8,12 +8,14 @@ from .vectors import OLLAMA_URL
 LLM_MODEL = os.getenv("LLM_MODEL", "qwen2.5:3b")
 
 
-def generate(system: str, prompt: str) -> str:
+def generate(system: str, prompt: str, num_predict: int = 400, num_ctx: int = 4096, fmt: str | None = None) -> str:
+    extra = {"format": fmt} if fmt else {}
     r = httpx.post(f"{OLLAMA_URL}/api/chat", timeout=900, json={
         "model": LLM_MODEL,
         "stream": False,
         "keep_alive": "15m",
-        "options": {"temperature": 0.1, "num_ctx": 4096, "num_predict": 400},
+        **extra,
+        "options": {"temperature": 0.1, "num_ctx": num_ctx, "num_predict": num_predict},
         "messages": [{"role": "system", "content": system},
                      {"role": "user", "content": prompt}],
     })

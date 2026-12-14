@@ -148,3 +148,22 @@ def test_chat_avec_graphe(monkeypatch):
     assert r["sources"][0]["facts"] == ["VM → prend → relais"]
     r = client.post(url, json={"question": "Qui prend le relais ?", "use_graph": False}, headers=h).json()
     assert r["sources"][0]["facts"] == []
+
+
+def test_studio(monkeypatch):
+    from app import llm
+    from app.chat import check_citations, refusal
+    h = auth("n@exemple.com")
+    nid = client.post("/api/notebooks", json={"title": "Studio"}, headers=h).json()["id"]
+    url = f"/api/notebooks/{nid}/studio"
+    assert client.post(url, json={"kind": "summary"}, headers=h).status_code == 409
+    client.post(f"/api/notebooks/{nid}/documents", files={"file": ("a.txt", b"la VM secondaire prend le relais")}, headers=h)
+    monkeypatch.setattr(llm, "generate", lambda s, p, **kw: "Point [1] [7]")
+    assert client.post(url, json={"kind": "summary"}, headers=h).json()["summary"] == "Point [1] "
+    quiz = '{"questions": [{"question": "Qui ?", "correct": "VM", "wrong": ["a", "b", "c"], "passage": 1}, {"question": "x"}]}'
+    monkeypatch.setattr(llm, "generate", lambda s, p, **kw: quiz)
+    q = client.post(url, json={"kind": "quiz"}, headers=h).json()["quiz"]
+    assert len(q) == 1 and q[0]["options"][q[0]["answer"]] == "VM"
+    assert client.post(url, json={"kind": "quiz"}, headers=auth("o@exemple.com")).status_code == 404
+    assert check_citations("[Bonjour [1].]", [{"n": 1}]) == "Bonjour [1]."
+    assert refusal("What is it?").startswith("I cannot")

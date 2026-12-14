@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import GraphView from "./GraphView";
+import Studio from "./Studio";
 
 export default function Home() {
   const [ready, setReady] = useState(false);
@@ -156,8 +157,10 @@ function Workspace() {
         <nav className="tabs">
           <button aria-pressed={tab === "chat"} onClick={() => setTab("chat")}>Chat</button>
           <button aria-pressed={tab === "graph"} onClick={() => setTab("graph")}>Graphe</button>
+          <button aria-pressed={tab === "studio"} onClick={() => setTab("studio")}>Studio</button>
         </nav>
-        {tab === "graph" && current ? <GraphView key={current} notebookId={current} onSource={setSource} /> : (<>
+        {current && <Studio key={current} notebookId={current} hidden={tab !== "studio"} onSource={setSource} />}
+        {tab === "graph" && current ? <GraphView key={current} notebookId={current} onSource={setSource} /> : tab === "chat" && (<>
         <div className="thread" aria-live="polite">
           {!current && <p className="empty">Créez un notebook pour commencer.</p>}
           {current && !messages.length && !question && <p className="empty">Ajoutez un document, puis posez votre question.</p>}
