@@ -8,7 +8,7 @@ from docx import Document as Docx
 from pypdf import PdfReader
 from sqlalchemy import delete
 
-from . import vectors
+from . import graph, vectors
 from .db import SessionLocal
 from .models import Chunk, Document
 
@@ -89,6 +89,7 @@ def process(document_id: int, path: Path):
             db.add_all(rows)
             db.flush()
             vectors.delete_document(d.id)
+            graph.delete_document(d.id)  # les chunks changent
             vectors.upsert([r.id for r in rows], embeddings, d.notebook_id, d.id)
             d.status = "pret"
             db.commit()

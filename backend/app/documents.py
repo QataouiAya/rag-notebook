@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import vectors
+from . import graph, vectors
 from .auth import current_user
 from .db import get_db
 from .models import Chunk, Document, Notebook, User
@@ -97,6 +97,7 @@ def remove(d: Document, user_id: int, db: Session):
     (STORAGE / str(user_id) / d.stored_name).unlink(missing_ok=True)
     db.execute(delete(Chunk).where(Chunk.document_id == d.id))
     vectors.delete_document(d.id)
+    graph.delete_document(d.id)
     db.delete(d)
 
 

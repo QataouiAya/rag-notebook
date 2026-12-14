@@ -6,6 +6,7 @@ if os.path.exists("test.db"):
     os.remove("test.db")
 
 os.environ["QDRANT_PATH"] = ":memory:"
+os.environ["NEO4J_PASSWORD"] = ""  # les tests ne touchent jamais le vrai graphe
 
 from fastapi.testclient import TestClient
 from app import llm, vectors
@@ -118,3 +119,15 @@ def test_entetes_hybride_et_hors_sujet():
     client.post(f"/api/notebooks/{nid}/documents", files={"file": ("a.txt", b"la VM secondaire prend le relais")}, headers=h)
     r = client.post(f"/api/notebooks/{nid}/chat", json={"question": "capitale Japon Tokyo"}, headers=h).json()
     assert r["sources"] == [] and "ne trouve pas" in r["answer"]
+
+
+def test_validation_du_graphe():
+    from app.graph import parse
+    raw = ('{"entities": [{"name": "vSphere FT", "type": "Technologie"}, {"name": "VM secondaire", "type": "X"},'
+           ' {"name": "Kubernetes", "type": "Technologie"}],'
+           ' "relations": [{"source": "vSphere FT", "target": "VM secondaire", "type": "maintient"},'
+           ' {"source": "vSphere FT", "target": "Kubernetes", "type": "utilise"}]}')
+    entities, relations = parse(raw, "vSphere FT maintient une VM secondaire.")
+    assert [e["name"] for e in entities] == ["vSphere FT", "VM secondaire"]
+    assert entities[1]["type"] == "Concept" and len(relations) == 1
+    assert parse("pas du json", "x") == ([], [])
