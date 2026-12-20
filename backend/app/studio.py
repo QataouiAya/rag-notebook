@@ -39,6 +39,13 @@ def sample(notebook_id: int, db: Session) -> list[dict]:
             for n, r in enumerate(picked, 1)]
 
 
+def degenerate(text: str) -> bool:
+    """Detecte les boucles de repetition d'un petit modele."""
+    words = text.split()
+    grams = [" ".join(words[i:i + 4]) for i in range(len(words) - 3)]
+    return bool(grams) and max(grams.count(g) for g in set(grams)) > 5
+
+
 def parse_quiz(raw: str, sources: list[dict]) -> list[dict]:
     try:
         items = json.loads(raw).get("questions", [])
@@ -76,14 +83,16 @@ def generate(notebook_id: int, data: StudioIn, user: User = Depends(current_user
     try:
         if data.kind == "summary":
             answer = llm.generate(
-                f"Résume les extraits en 5 à 7 points courts, en citant chaque extrait utilisé comme [1]. {rules}",
-                context, num_predict=600, num_ctx=6144)
+                f"Résume les extraits en 5 à 7 points courts. Chaque point se termine par le numéro de l'extrait qui le justifie, par exemple [1]. {rules}",
+                context, num_predict=450, num_ctx=6144, repeat_penalty=1.2)
+            if degenerate(answer):
+                raise HTTPException(502, "Le modèle a produit un texte répétitif dans cette langue. Réessayez ou changez de langue.")
             return {"summary": check_citations(answer, sources), "sources": sources, "language": data.language}
         raw = llm.generate(
             'Crée 4 questions à choix multiples. Réponds uniquement en JSON : {"questions": [{"question": "...", '
             '"correct": "...", "wrong": ["...", "...", "..."], "passage": 1}]}. "passage" est le numéro de '
             f"l'extrait qui justifie la bonne réponse. {rules}",
-            context, num_predict=900, num_ctx=6144, fmt="json")
+            context, num_predict=900, num_ctx=6144, fmt="json", repeat_penalty=1.1)
     except httpx.HTTPError:
         raise HTTPException(503, "Ollama est indisponible ou trop lent")
     quiz = parse_quiz(raw, sources)

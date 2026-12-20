@@ -44,3 +44,4 @@ select { font: inherit; padding: 8px; border: 1px solid var(--line); border-radi
 fieldset { border: 1px solid var(--line); border-radius: 4px; margin: 0 0 14px; display: grid; gap: 6px; }
 .studio label.good { color: #176b3a; font-weight: 600; }
 .studio label.bad { color: #a32020; }
+.studio input[type="radio"] { width: auto; margin-inline-end: 6px; }

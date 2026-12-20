@@ -167,3 +167,9 @@ def test_studio(monkeypatch):
     assert client.post(url, json={"kind": "quiz"}, headers=auth("o@exemple.com")).status_code == 404
     assert check_citations("[Bonjour [1].]", [{"n": 1}]) == "Bonjour [1]."
     assert refusal("What is it?").startswith("I cannot")
+
+
+def test_texte_repetitif():
+    from app.studio import degenerate
+    assert degenerate("تحميل حماية متقدمة، " * 30)
+    assert not degenerate("La VM secondaire prend le relais quand l'hôte principal tombe en panne.")
