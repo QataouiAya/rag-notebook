@@ -5,10 +5,8 @@ import os
 import re
 import unicodedata
 
-import httpx
 
-from .llm import LLM_MODEL
-from .vectors import OLLAMA_URL
+from . import llm
 
 TYPES = {"Personne", "Organisation", "Technologie", "Composant", "Concept", "Lieu", "Evenement"}
 _driver = None
@@ -54,13 +52,8 @@ def parse(raw: str, chunk_text: str) -> tuple[list[dict], list[dict]]:
 
 
 def extract(text: str) -> tuple[list[dict], list[dict]]:
-    r = httpx.post(f"{OLLAMA_URL}/api/chat", timeout=900, json={
-        "model": LLM_MODEL, "stream": False, "format": "json", "keep_alive": "15m",
-        "options": {"temperature": 0, "num_ctx": 4096, "num_predict": 700},
-        "messages": [{"role": "system", "content": PROMPT}, {"role": "user", "content": text}],
-    })
-    r.raise_for_status()
-    return parse(r.json()["message"]["content"], text)
+    raw = llm.generate(PROMPT, text, num_predict=700, num_ctx=4096, fmt="json", temperature=0)
+    return parse(raw, text)
 
 
 def enabled() -> bool:

@@ -1,7 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
-import GraphView from "./GraphView";
 import Studio from "./Studio";
 
 export default function Home() {
@@ -50,7 +49,6 @@ function Workspace() {
   const [pending, setPending] = useState({});
   const [source, setSource] = useState(null);
   const [tab, setTab] = useState("chat");
-  const [useGraph, setUseGraph] = useState(true);
   const [error, setError] = useState("");
 
   const run = useCallback(async (task) => {
@@ -103,7 +101,7 @@ function Workspace() {
     form.reset();
     setPending((p) => ({ ...p, [id]: text }));
     await run(async () => {
-      await api(`/notebooks/${id}/chat`, { method: "POST", body: { question: text, use_graph: useGraph } });
+      await api(`/notebooks/${id}/chat`, { method: "POST", body: { question: text, use_graph: false } });
       const m = await api(`/notebooks/${id}/messages`);
       setCurrent((c) => { if (c === id) setMessages(m); return c; });
     });
@@ -156,11 +154,10 @@ function Workspace() {
       <section className="chat">
         <nav className="tabs">
           <button aria-pressed={tab === "chat"} onClick={() => setTab("chat")}>Chat</button>
-          <button aria-pressed={tab === "graph"} onClick={() => setTab("graph")}>Graphe</button>
           <button aria-pressed={tab === "studio"} onClick={() => setTab("studio")}>Studio</button>
         </nav>
         {current && <Studio key={current} notebookId={current} hidden={tab !== "studio"} onSource={setSource} />}
-        {tab === "graph" && current ? <GraphView key={current} notebookId={current} onSource={setSource} /> : tab === "chat" && (<>
+        {tab === "chat" && (<>
         <div className="thread" aria-live="polite">
           {!current && <p className="empty">Créez un notebook pour commencer.</p>}
           {current && !messages.length && !question && <p className="empty">Ajoutez un document, puis posez votre question.</p>}
@@ -172,7 +169,6 @@ function Workspace() {
         </div>
         {error && <p className="error">{error}</p>}
         {current && (<>
-          <label className="small"><input type="checkbox" checked={useGraph} onChange={(e) => setUseGraph(e.target.checked)} /> Utiliser le graphe de connaissances</label>
           <form className="row" onSubmit={ask}>
             <input name="question" placeholder="Votre question" dir="auto" autoComplete="off" />
             <button disabled={!!question}>Envoyer</button>

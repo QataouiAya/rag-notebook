@@ -45,3 +45,9 @@ fieldset { border: 1px solid var(--line); border-radius: 4px; margin: 0 0 14px; 
 .studio label.good { color: #176b3a; font-weight: 600; }
 .studio label.bad { color: #a32020; }
 .studio input[type="radio"] { width: auto; margin-inline-end: 6px; }
+.mindmap { overflow: auto; border: 1px solid var(--line); border-radius: 6px; margin-top: 12px; padding: 8px; }
+.mindmap g[role="button"] { cursor: pointer; }
+.node.d0 { fill: var(--ink); } .nodetext.d0 { fill: #fff; font-weight: 600; }
+.node.d1 { fill: #dbe5fb; stroke: var(--blue); } .node.d2 { fill: #f3f5f9; stroke: var(--line); }
+.nodetext.d1, .nodetext.d2 { fill: var(--ink); }
+.halo { paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }

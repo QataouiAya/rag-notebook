@@ -3,13 +3,12 @@ import zipfile
 from io import BytesIO
 from pathlib import Path
 
-import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import graph, vectors
+from . import graph, llm, vectors
 from .auth import current_user
 from .db import get_db
 from .models import Chunk, Document, Notebook, User
@@ -131,7 +130,7 @@ def semantic_search(notebook_id: int, data: SearchIn, user: User = Depends(curre
     owned(notebook_id, user, db)
     try:
         hits = vectors.search(notebook_id, data.query, data.k)
-    except httpx.HTTPError:
+    except llm.ERRORS:
         raise HTTPException(503, "Ollama est indisponible : démarrez-le puis réessayez")
     results = []
     for chunk_id, score in hits:

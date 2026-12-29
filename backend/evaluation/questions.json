@@ -1,0 +1,15 @@
+[
+ {"question": "À quoi sert le FT Logging Network ?", "gold": ["FT Logging Network est le réseau utilisé"]},
+ {"question": "Quelle est la différence entre HA et FT ?", "gold": ["HA redémarre une VM sur un autre hôte"]},
+ {"question": "Quelle est la limite maximale de vCPU avec FT ?", "gold": ["8 vCPU avec Enterprise Plus"]},
+ {"question": "Pourquoi FT nécessite-t-il vSphere HA ?", "gold": ["pour gérer la disponibilité et le placement"]},
+ {"question": "Pourquoi FT consomme-t-il davantage de ressources ?", "gold": ["exécuter et synchroniser une seconde instance"]},
+ {"question": "Que se passe-t-il si l'hôte secondaire tombe en panne ?", "gold": ["la primaire continue, mais n'est plus protégée"]},
+ {"question": "Pourquoi configurer un VMkernel ?", "gold": ["interfaces VMkernel pour leurs communications réseau"]},
+ {"question": "Que faut-il pour FT sans stockage partagé ?", "gold": ["stockage adapté et accessible aux hôtes"]},
+ {"question": "What happens when the primary host fails?", "gold": ["prend immédiatement le rôle de primaire", "La secondaire prend le rôle primaire"]},
+ {"question": "ما هو دور شبكة FT Logging؟", "gold": ["FT Logging Network est le réseau utilisé"]},
+ {"question": "Quelle est la capitale du Japon ?", "gold": []},
+ {"question": "Comment installer Docker sur Ubuntu ?", "gold": []},
+ {"question": "What is the population of France?", "gold": []}
+]

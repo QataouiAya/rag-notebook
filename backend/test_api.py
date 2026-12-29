@@ -144,7 +144,7 @@ def test_chat_avec_graphe(monkeypatch):
     monkeypatch.setattr(graph, "enabled", lambda: True)
     monkeypatch.setattr(graph, "search", lambda nb, q: ([chunk], {chunk: ["VM → prend → relais"]}))
     url = f"/api/notebooks/{nid}/chat"
-    r = client.post(url, json={"question": "Qui prend le relais ?"}, headers=h).json()
+    r = client.post(url, json={"question": "Qui prend le relais ?", "use_graph": True}, headers=h).json()
     assert r["sources"][0]["facts"] == ["VM → prend → relais"]
     r = client.post(url, json={"question": "Qui prend le relais ?", "use_graph": False}, headers=h).json()
     assert r["sources"][0]["facts"] == []
@@ -160,10 +160,10 @@ def test_studio(monkeypatch):
     client.post(f"/api/notebooks/{nid}/documents", files={"file": ("a.txt", b"la VM secondaire prend le relais")}, headers=h)
     monkeypatch.setattr(llm, "generate", lambda s, p, **kw: "Point [1] [7]")
     assert client.post(url, json={"kind": "summary"}, headers=h).json()["summary"] == "Point [1] "
-    quiz = '{"questions": [{"question": "Qui ?", "correct": "VM", "wrong": ["a", "b", "c"], "passage": 1}, {"question": "x"}]}'
-    monkeypatch.setattr(llm, "generate", lambda s, p, **kw: quiz)
+    one = '{"question": "Qui prend le relais ici ?", "correct": "VM", "wrong": ["aa", "bb", "cc"], "explanation": "Parce que."}'
+    monkeypatch.setattr(llm, "generate", lambda s, p, **kw: one)
     q = client.post(url, json={"kind": "quiz"}, headers=h).json()["quiz"]
-    assert len(q) == 1 and q[0]["options"][q[0]["answer"]] == "VM"
+    assert len(q) == 1 and q[0]["options"][q[0]["answer"]] == "VM" and q[0]["explanation"] == "Parce que."
     assert client.post(url, json={"kind": "quiz"}, headers=auth("o@exemple.com")).status_code == 404
     assert check_citations("[Bonjour [1].]", [{"n": 1}]) == "Bonjour [1]."
     assert refusal("What is it?").startswith("I cannot")
@@ -173,3 +173,59 @@ def test_texte_repetitif():
     from app.studio import degenerate
     assert degenerate("تحميل حماية متقدمة، " * 30)
     assert not degenerate("La VM secondaire prend le relais quand l'hôte principal tombe en panne.")
+
+
+def test_evaluation_rang():
+    from evaluation.run_eval import rank_of
+    sources = [{"text": "Rien ici"}, {"text": "Le FT Logging Network est le\nréseau utilisé pour"}]
+    assert rank_of(sources, ["ft logging network EST LE réseau utilisé"]) == 2
+    assert rank_of(sources, ["absent"]) is None
+
+
+def test_carte_mentale_et_quiz_tolerant(monkeypatch):
+    from app import llm
+    from app.studio import parse_mindmap
+    sources = [{"n": 1}, {"n": 2}]
+    raw = ('{"title": "FT", "branches": [{"label": "Principe", "passage": 1, "children": [{"label": "VM secondaire", "passage": 2},'
+           ' {"label": ""}]}, {"label": "Réseau", "passage": 9, "children": []}, {"label": 5}]}')
+    tree = parse_mindmap(raw, sources)
+    assert tree["label"] == "FT" and len(tree["children"]) == 2
+    assert [c["label"] for c in tree["children"][0]["children"]] == ["VM secondaire"]
+    assert tree["children"][1]["passage"] is None
+    assert parse_mindmap('{"branches": [{"label": "a"}]}', sources) is None
+    h = auth("p@exemple.com")
+    nid = client.post("/api/notebooks", json={"title": "M"}, headers=h).json()["id"]
+    client.post(f"/api/notebooks/{nid}/documents", files={"file": ("a.txt", b"la VM secondaire prend le relais")}, headers=h)
+    monkeypatch.setattr(llm, "generate", lambda s, p, **kw: raw)
+    r = client.post(f"/api/notebooks/{nid}/studio", json={"kind": "mindmap"}, headers=h)
+    assert r.status_code == 200 and r.json()["mindmap"]["label"] == "FT"
+
+
+def test_quiz_rejette_les_renvois():
+    from app.studio import parse_quiz
+    q = ('{"questions": [{"question": "Selon la question 3, combien ?", "correct": "1", "wrong": ["2", "3", "4"], "passage": 1},'
+         ' {"question": "Que fait un hyperviseur ?", "correct": "Il virtualise", "wrong": ["aa", "bb", "cc"], "passage": 1}]}')
+    assert [x["question"] for x in parse_quiz(q, [{"n": 1}])] == ["Que fait un hyperviseur ?"]
+
+
+def test_carte_tolerante_et_quiz_sans_doublon(monkeypatch):
+    from app import llm
+    from app.studio import make_quiz, parse_mindmap
+    tree = parse_mindmap('{"title": "T", "children": [{"name": "A", "children": [{"text": "a1"}]}, {"title": "B"}]}', [{"n": 1}])
+    assert tree and [b["label"] for b in tree["children"]] == ["A", "B"]
+    one = '{"question": "Quelle est la RAM minimale pour VirtualBox ?", "correct": "64", "wrong": ["10", "20", "30"], "explanation": "x"}'
+    monkeypatch.setattr(llm, "generate", lambda s, p, **kw: one)
+    sources = [{"n": i, "text": f"passage {i}", "chunk_id": i, "page": 1, "filename": "a"} for i in range(1, 5)]
+    assert len(make_quiz(sources, "")) == 1  # les 3 autres sont des doublons
+
+
+def test_quiz_rejette_les_questions_inexploitables():
+    from app.studio import parse_quiz
+    def raw(question, correct="Il virtualise", wrong=("a1", "b2", "c3")):
+        return '{"questions": [{"question": "%s", "correct": "%s", "wrong": %s, "passage": 1}]}' % (
+            question, correct, str(list(wrong)).replace("'", '"'))
+    src = [{"n": 1}]
+    assert parse_quiz(raw("[1]"), src) == []
+    assert parse_quiz(raw("5 Laquelle de ces affirmations est fausse ?", "A", ("B", "C", "D")), src) == []
+    assert parse_quiz(raw("Dans la question, quelle est la durée de vie ?"), src) == []
+    assert len(parse_quiz(raw("Que fait un hyperviseur de type 1 ?"), src)) == 1

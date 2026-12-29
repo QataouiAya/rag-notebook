@@ -51,12 +51,12 @@ def rrf(*rankings: list[int], k: int = 60) -> list[int]:
     return [i for i, _ in fused.most_common()]
 
 
-def retrieve(notebook_id: int, question: str, db: Session, top_k: int, use_graph: bool = True) -> list[dict]:
+def retrieve(notebook_id: int, question: str, db: Session, top_k: int, use_graph: bool = True, mode: str | None = None) -> list[dict]:
     dense = vectors.search(notebook_id, question, 20)
     if not dense or dense[0][1] < MIN_SCORE:
         return []
     ids = [i for i, _ in dense]
-    if MODE == "hybrid":
+    if (mode or MODE) == "hybrid":
         rows = db.execute(select(Chunk.id, Chunk.text).join(Document, Chunk.document_id == Document.id)
                           .where(Document.notebook_id == notebook_id)).all()
         ids = rrf(ids, bm25(question, dict(rows)))

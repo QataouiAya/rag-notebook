@@ -3,7 +3,7 @@ import os
 import threading
 from pathlib import Path
 
-import httpx
+from langchain_ollama import OllamaEmbeddings
 from qdrant_client import QdrantClient, models
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
@@ -16,12 +16,10 @@ _lock = threading.RLock()  # le mode local n'est pas concu pour les acces simult
 
 
 def embed(texts: list[str]) -> list[list[float]]:
+    embeddings = OllamaEmbeddings(model=EMBED_MODEL, base_url=OLLAMA_URL, client_kwargs={"timeout": 900})
     vectors = []
     for i in range(0, len(texts), BATCH):
-        r = httpx.post(f"{OLLAMA_URL}/api/embed",
-                       json={"model": EMBED_MODEL, "input": texts[i:i + BATCH]}, timeout=900)
-        r.raise_for_status()
-        vectors += r.json()["embeddings"]
+        vectors += embeddings.embed_documents(texts[i:i + BATCH])
     return vectors
 
 
